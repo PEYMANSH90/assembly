@@ -7,16 +7,16 @@
 <!-- Template: action_site.py fills the data tag at the end with one task's numbers and saves the page.
      This file only draws: the colours and the direction changes come from Python. No library, no internet. -->
 <style>
-:root { color-scheme: light; --plane: #edf0f3; --panel: #fff; --ink: #14181d; --muted: #59626d; --line: #dbe0e5; --blue: #2673dd; --red: #d93636; --yellow: #ffd924; }
+:root { color-scheme: light; --plane: #edf0f3; --panel: #fff; --ink: #14181d; --muted: #59626d; --line: #dbe0e5; --grid: #c6cdd5; --blue: #2673dd; --red: #d93636; --yellow: #ffd924; }
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --plane: #0c0e11; --panel: #15181c; --ink: #eef1f4; --muted: #9ba5b0; --line: #2b3138; --blue: #3d8ef5; --red: #f0524f; --yellow: #eec200; }
+  :root { color-scheme: dark; --plane: #0c0e11; --panel: #15181c; --ink: #eef1f4; --muted: #9ba5b0; --line: #2b3138; --grid: #3d4650; --blue: #3d8ef5; --red: #f0524f; --yellow: #eec200; }
 }
 * { box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 1px; min-height: 620px; background: var(--line); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-h1 { font-size: 20px; line-height: 1.2; text-transform: capitalize; }
-h2 { font-size: 18px; line-height: 1.25; }
+body { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 1px; min-height: 620px; background: var(--line); color: var(--ink); font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 20px; line-height: 24px; text-transform: capitalize; }
+h2 { font-size: 18px; line-height: 23px; }
 p, li { color: var(--muted); }
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
@@ -26,7 +26,7 @@ button:disabled { opacity: .4; cursor: default; }
 nav { background: var(--plane); display: flex; flex-direction: column; gap: 12px; padding-top: 14px; }
 nav > * { margin-inline: 12px; }
 .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.pick button { padding: 7px 0; font-weight: 600; line-height: 1.3; }
+.pick button { padding: 7px 0; font-weight: 600; line-height: 18px; }
 .pick span { display: block; font-weight: 400; }
 .pick [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
 #list { flex: 1; margin-inline: 0; padding: 2px 12px 12px; overflow: auto; display: grid; align-content: start; gap: 2px; }
@@ -35,10 +35,11 @@ nav > * { margin-inline: 12px; }
 #list [aria-current=true] { background: var(--panel); border-color: var(--ink); font-weight: 600; }
 #list i { height: 8px; border-radius: 2px; width: calc(var(--long) * 100%); background: linear-gradient(90deg, var(--blue) calc(var(--alarm) * 100%), var(--red) 0); }
 
-main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) 276px auto; column-gap: 1px; }
-section { background: var(--panel); display: grid; grid-row: 1 / -1; grid-template-rows: auto auto minmax(0, 1fr) 276px auto; grid-template-rows: subgrid; }
+main { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 1px; }   /* one column while the denoising steps are hidden */
+section { background: var(--panel); display: grid; grid-row: 1 / -1; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-rows: subgrid; }
 header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; padding: 12px 16px 0; }
 header > :first-child { flex: 1 1 250px; }
+#steps header p { min-height: 40px; }
 .tools { display: flex; gap: 6px; }
 .tools button { min-width: 36px; height: 34px; padding: 0 10px; white-space: nowrap; }
 .tools .sign { font-size: 19px; line-height: 1; padding: 0; }
@@ -49,7 +50,6 @@ header > :first-child { flex: 1 1 250px; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas.on { cursor: pointer; }
 canvas.drag { cursor: grabbing; }
-.lines { border-top: 1px solid var(--line); }
 .note { padding: 6px 16px 10px; font-size: 13px; }
 #tip { position: fixed; z-index: 2; max-width: 330px; padding: 7px 10px; border-radius: 6px; background: var(--ink); color: var(--panel); font-size: 13px; pointer-events: none; white-space: pre-line; }
 #tip::first-line { font-weight: 600; }
@@ -66,8 +66,8 @@ canvas.drag { cursor: grabbing; }
   html, body { height: auto; }
   nav { flex-wrap: wrap; }
   #list { flex-basis: 100%; }
-  main { grid-template: none / minmax(0, 1fr); }
-  section { grid-row: auto; grid-template-rows: auto auto 340px 270px auto; }
+  main { grid: auto-flow / minmax(0, 1fr); }
+  section { grid-row: auto; grid-template-rows: auto auto 400px auto; }
 }
 </style>
 </head>
@@ -88,8 +88,8 @@ canvas.drag { cursor: grabbing; }
         <button type="button" class="sign" data-do="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" class="sign" data-do="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-do="all">Show all</button>
-        <button type="button" data-do="chunk" title="Only the 10 actions of this chunk">Show chunk</button>
-        <button type="button" data-do="upright" aria-pressed="false" title="Turn the path so that the robot's up is up">Upright</button>
+        <button type="button" data-do="chunk" title="Only the 10 actions of the chosen action's chunk" disabled>Show chunk</button>
+        <button type="button" data-do="xyz" aria-pressed="false" title="A grid along the robot's own axes: x, y, and z up">x, y, z</button>
       </div>
     </header>
     <ul class="legend">
@@ -97,11 +97,10 @@ canvas.drag { cursor: grabbing; }
       <li><i style="--c: var(--red)"></i>After the alarm</li>
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 actions that turn back</li>
     </ul>
-    <canvas class="view" role="img"></canvas>
-    <canvas class="lines" role="img"></canvas>
-    <p class="note">Scroll to zoom, drag to turn, right-drag to move. The path adds up the actions: what the robot was told to do, not where the hand went. Along is the grey line from the start to the end; side 1 and side 2 are across it.</p>
+    <canvas role="img"></canvas>
+    <p class="note">Scroll to zoom, drag to turn, right-drag to move. The path adds up the actions: what the robot was told to do, not where the hand went. Along points from the start to the end, side 1 and side 2 are across it; the x, y, z button shows the robot's own axes instead.</p>
   </section>
-  <section id="steps">
+  <section id="steps" hidden>
     <header>
       <div><h2></h2><p></p></div>
       <div class="tools">
@@ -110,13 +109,13 @@ canvas.drag { cursor: grabbing; }
         <button type="button" data-do="all">Show all</button>
         <button type="button" class="sign" data-do="previous" aria-label="Previous action" title="Previous action (left arrow key)">‹</button>
         <button type="button" class="sign" data-do="next" aria-label="Next action" title="Next action (right arrow key)">›</button>
+        <button type="button" class="sign" data-do="close" aria-label="Close the denoising steps" title="Close (Esc)">×</button>
       </div>
     </header>
     <ul class="legend">
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 steps that turn back</li>
     </ul>
-    <canvas class="view" role="img"></canvas>
-    <canvas class="lines" role="img"></canvas>
+    <canvas role="img"></canvas>
     <p class="note"></p>
   </section>
 </main>
@@ -156,25 +155,26 @@ function chain(vectors, side, sign) {
   let F = [d, e, cross(d, e)];
   const far = P.map(p => dot(p, F[side])).reduce((m, x) => Math.abs(x) > Math.abs(m) ? x : m);
   if (far * sign < 0) F = [d, F[1].map(x => -x), F[2].map(x => -x)];
-  return { F, Q: P.map(p => F.map(f => dot(p, f))), n: vectors.length };
+  return { F, P, Q: P.map(p => F.map(f => dot(p, f))), n: vectors.length };
 }
 
 // ---- drawing helpers -------------------------------------------------------------------------------------------------
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif', style = getComputedStyle(document.documentElement);
 let C = {};
-const readColours = () => { for (const n of ['panel', 'ink', 'muted', 'line', 'blue', 'red', 'yellow']) C[n] = style.getPropertyValue('--' + n).trim(); };
+const readColours = () => { for (const n of ['panel', 'ink', 'muted', 'grid', 'blue', 'red', 'yellow']) C[n] = style.getPropertyValue('--' + n).trim(); };
 readColours();
 
 function surface(canvas, draw, resized) {            // keeps a canvas sharp at any size; returns a function that redraws it
   const g = canvas.getContext('2d');
   let waiting = false;
-  const redraw = () => { if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; g.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); draw(g, canvas.clientWidth, canvas.clientHeight); }); } };
-  new ResizeObserver(() => {
-    const s = devicePixelRatio || 1;
-    canvas.width = Math.round(canvas.clientWidth * s); canvas.height = Math.round(canvas.clientHeight * s);
-    g.setTransform(s, 0, 0, s, 0, 0); resized(); redraw();
-  }).observe(canvas);
-  return redraw;
+  const paint = () => { g.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); draw(g, canvas.clientWidth, canvas.clientHeight); };
+  const exact = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype;         // the true number of screen pixels: thin lines stay sharp
+  new ResizeObserver(([e]) => {
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight], s = devicePixelRatio || 1, px = exact && e.devicePixelContentBoxSize[0];
+    canvas.width = px ? px.inlineSize : Math.round(w * s); canvas.height = px ? px.blockSize : Math.round(h * s);
+    if (w && h) { g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0); resized(); paint(); }
+  }).observe(canvas, exact ? { box: 'device-pixel-content-box' } : {});
+  return () => { if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; paint(); }); } };
 }
 function stroke(g, points, colour, width, cap = 'round') {
   g.strokeStyle = colour; g.lineWidth = width; g.lineCap = cap; g.lineJoin = 'round';
@@ -202,14 +202,14 @@ function text(g, s, x, y, { align = 'center', colour = C.muted, bold = false, ta
   g.fillStyle = colour; g.fillText(s, left, y);
   return true;
 }
-function crosses(p, q, x, y, half) {                 // does the arrow p -> q run through a label of this half width at x, y?
+function within(p, q, x0, y0, x1, y1) {              // the part of the line p -> q inside this box, as [from, to] between 0 and 1, or null
   let from = 0, to = 1;
-  for (const [a, d, h] of [[p[0] - x, q[0] - p[0], half + 3], [p[1] - y, q[1] - p[1], 10]]) {
-    if (Math.abs(d) < 1e-9) { if (Math.abs(a) > h) return false; continue; }
-    const u = (-h - a) / d, v = (h - a) / d;
+  for (const [a, d, lo, hi] of [[p[0], q[0] - p[0], x0, x1], [p[1], q[1] - p[1], y0, y1]]) {
+    if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) return null; continue; }
+    const u = (lo - a) / d, v = (hi - a) / d;
     from = Math.max(from, Math.min(u, v)); to = Math.min(to, Math.max(u, v));
   }
-  return from <= to;
+  return from <= to ? [from, to] : null;
 }
 function tag(g, s, x, y, w, taken) {                 // the number of the chosen action, on a dark label
   g.font = `600 12px ${FONT}`;
@@ -262,24 +262,18 @@ function showTip(lines, e) {
 }
 
 // ---- the 3D drawing: one scale for the three axes (the denoising steps: side 1 and side 2 enlarged, as the page says) ----
-function look(pole, right, tilt) {                   // a first view: this direction to the right, seen from this many degrees above
-  const back = cross(right, pole), c = Math.cos(tilt * Math.PI / 180), n = Math.sin(tilt * Math.PI / 180);
-  return { pole, R: [right, add(pole.map(x => x * c), back, -n), add(back.map(x => x * c), pole, n)] };       // R: right, up, towards the viewer
+function look(right, tilt) {                         // a first view: this direction to the right, the third axis up, seen from this many degrees above
+  const back = cross(right, [0, 0, 1]), c = Math.cos(tilt * Math.PI / 180), s = Math.sin(tilt * Math.PI / 180);
+  return [right, add([0, 0, c], back, -s), add(back.map(x => x * c), [0, 0, 1], s)];                       // right, up, towards the viewer
 }
-const FIGURE = look([0, 0, 1], unit([1, 0.33, 0]), 50);                                // as in the figures: along to the right
-function upright({ Q, up }) {                        // the robot's up is up, the widest horizontal direction to the right, the end right of the start
-  const a = unit(cross(up, Math.abs(up[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(up, a), end = Q[Q.length - 1];
-  const wide = t => { const r = add(a.map(x => x * Math.cos(t)), b, Math.sin(t)), x = Q.map(q => dot(q, r)); return { r, w: Math.max(...x) - Math.min(...x) }; };
-  const { r } = range(90).map(i => wide(i * Math.PI / 90)).reduce((m, x) => x.w > m.w ? x : m);
-  return look(up, dot(end, r) < 0 ? r.map(x => -x) : r, 15);
-}
+const first = robot => look(unit([1, 0.33, 0]), robot ? 20 : 40);                        // as in the figures: the first axis to the right, the second into the page
 
 class View {
   constructor(canvas, panel) {
-    Object.assign(this, { canvas, panel, ...FIGURE, f: [0, 0, 0], k: 1, shown: null, goal: null });
-    // R: the rotation, f: the point at the centre, k: pixels per unit, goal: where a smooth move ends,
+    Object.assign(this, { canvas, panel, R: first(false), f: [0, 0, 0], k: 1, shown: null, goal: null });
+    // R: the rotation, f: the point at the centre, k: pixels per unit, goal: where a smooth move ends, lo and hi: the box of the grid,
     // shown: the joints the drawing is fitted to (null once the user zooms or moves), hold: the joint that stays in place while turning
-    this.redraw = surface(canvas, (g, w, h) => this.draw(g, w, h), () => { if (this.shown) this.show(...this.shown); });
+    this.redraw = surface(canvas, (g, w, h) => this.draw(g, w, h), () => this.resized());
     pointer(canvas, {
       zoom: (s, x, y) => this.zoom(s, x, y),
       start: () => { this.hold = this.nearest(canvas.clientWidth / 2, canvas.clientHeight / 2); },
@@ -290,16 +284,16 @@ class View {
     });
   }
   set(keepTurn) {
-    const s = this.panel.chain.enlarge || 1;
-    this.Q = this.panel.chain.Q.map(q => [q[0], s * q[1], s * q[2]]);
-    if (!keepTurn) this.first();
+    const { chain, robot } = this.panel, s = chain.enlarge || 1;
+    this.names = robot ? ['x', 'y', 'z'] : ['along', 'side 1', 'side 2']; this.scale = [1, s, s];
+    this.Q = robot ? chain.P : chain.Q.map(q => [q[0], s * q[1], s * q[2]]);
+    if (!keepTurn) this.R = first(robot);
     this.show();
   }
-  first() { Object.assign(this, this.panel.standing ? upright(this.panel.chain) : FIGURE); }
   project(q, { f, k } = this) { const p = add(q, f, -1); return [this.canvas.clientWidth / 2 + k * dot(this.R[0], p), this.canvas.clientHeight / 2 - k * dot(this.R[1], p)]; }
   move(dx, dy) { this.still(); this.shown = null; this.f = add(add(this.f, this.R[0], -dx / this.k), this.R[1], dy / this.k); this.redraw(); }
-  turn(a, b) {                                       // a: about the pole, b: tilt, at most to straight above or below
-    const { pole } = this, tilt = Math.asin(clamp(dot(this.R[2], pole), -1, 1)), t = clamp(tilt + b, -Math.PI / 2, Math.PI / 2) - tilt;
+  turn(a, b) {                                       // a: about the third axis, b: tilt, at most to straight above or below
+    const pole = [0, 0, 1], tilt = Math.asin(clamp(dot(this.R[2], pole), -1, 1)), t = clamp(tilt + b, -Math.PI / 2, Math.PI / 2) - tilt;
     const [x, y, z] = this.R.map(r => add(add(r.map(v => v * Math.cos(a)), cross(pole, r), -Math.sin(a)), pole, dot(pole, r) * (1 - Math.cos(a))));
     const p = this.project(this.hold);
     this.R = [x, add(y.map(v => v * Math.cos(t)), z, -Math.sin(t)), add(z.map(v => v * Math.cos(t)), y, Math.sin(t))];
@@ -317,22 +311,36 @@ class View {
     this.k = k; this.redraw();
   }
   zoomOnChosen(s) {                                  // the buttons zoom at the chosen action, if there is one
+    if (this.goal) { Object.assign(this, this.goal); this.still(); }                   // a move is still running: first finish it
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, i = this.panel.chosen;
     const p = i === null ? [w / 2, h / 2] : this.middle(i);
     this.zoom(s, clamp(p[0], 0, w), clamp(p[1], 0, h));
   }
   middle(i, at) { const p = this.project(this.Q[i], at), q = this.project(this.Q[i + 1], at); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }
-  fit(from, to) {                                    // the centre and the scale that show these joints
-    const S = this.Q.slice(from, to + 1).map(q => this.R.map(r => dot(r, q)));
-    const lo = range(3).map(a => Math.min(...S.map(s => s[a]))), hi = range(3).map(a => Math.max(...S.map(s => s[a])));
-    const k = Math.min((this.canvas.clientWidth - 96) / Math.max(hi[0] - lo[0], 1e-9), (this.canvas.clientHeight - 96) / Math.max(hi[1] - lo[1], 1e-9));
-    const c = lo.map((x, a) => (x + hi[a]) / 2);
-    return { k: Math.max(k, 1e-9), f: range(3).map(a => this.R[0][a] * c[0] + this.R[1][a] * c[1] + this.R[2][a] * c[2]) };
+  box(from, to) {                                    // the box of the grid: a little larger than this part of the path, and never flat
+    const S = this.Q.slice(from, to + 1), lo = range(3).map(a => Math.min(...S.map(q => q[a]))), hi = range(3).map(a => Math.max(...S.map(q => q[a])));
+    const size = Math.max(...hi.map((x, a) => x - lo[a])) || 1, pad = hi.map((x, a) => Math.max(0.05 * size, (0.2 * size - x + lo[a]) / 2));
+    return { lo: lo.map((x, a) => x - pad[a]), hi: hi.map((x, a) => x + pad[a]) };
+  }
+  fit({ lo, hi }) {                                  // the centre and the scale that show this box, with room for the numbers around it
+    const c = lo.map((x, a) => (x + hi[a]) / 2), half = r => r.reduce((m, x, a) => m + Math.abs(x) * (hi[a] - lo[a]) / 2, 0);
+    return { f: c, k: Math.max(1e-9, Math.min((this.canvas.clientWidth / 2 - (this.canvas.clientWidth > 560 ? 86 : 70)) / half(this.R[0]), (this.canvas.clientHeight / 2 - 48) / half(this.R[1]))) };
   }
   show(from = 0, to = this.Q.length - 1, smooth = false) {
-    this.shown = [from, to]; this.fitted = this.fit(0, this.Q.length - 1).k;
-    const { k, f } = this.fit(from, to);
-    if (smooth) this.glide(f, k); else { this.still(); Object.assign(this, { k, f }); this.redraw(); }
+    this.shown = [from, to]; this.fitted = this.fit(this.box(0, this.Q.length - 1)).k; Object.assign(this, this.box(from, to));
+    const { k, f } = this.fit(this);
+    if (smooth) { this.settle(); this.glide(f, k); } else { this.still(); Object.assign(this, { k, f, place: this.where() }); this.redraw(); }
+  }
+  where() { const b = this.canvas.getBoundingClientRect(); return [b.left + b.width / 2 + scrollX, b.top + b.height / 2 + scrollY, b.width, b.height]; }      // the middle and the size of the canvas on the page
+  settle() {                                         // after the canvas moved or changed its size the path first stays where it was on the page
+    const [x0, y0] = this.place, [x, y] = this.place = this.where();
+    this.f = add(add(this.f, this.R[0], (x - x0) / this.k), this.R[1], (y0 - y) / this.k);
+  }
+  resized() {                                        // the window changed, or the denoising steps opened or closed beside the actions: the path moves into its new place
+    const old = this.place, now = this.where();
+    if (!this.panel.chain || now.every((v, i) => v === old[i])) return;
+    this.settle();
+    if (this.shown) this.show(...this.shown, Math.abs(now[2] - old[2]) > 60); else if (this.panel.chosen !== null) this.keepInView(this.panel.chosen);
   }
   keepInView(i) {                                    // after a step with the keys: bring the chosen action back if it left the drawing
     const at = this.goal || this, [x, y] = this.middle(i, at), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -365,12 +373,60 @@ class View {
     };
     return (this.panel.only ? nearest(...this.panel.part()) : null) ?? nearest(0, n);
   }
+  // The grid: the three back sides of a box around the path. The numbers and the names stand on its outline, as in the figures.
+  grid(g, w, h, taken) {
+    const { R: [, , Z], k, f, lo, hi, scale } = this;
+    const own = scale.map((s, a) => { const v = nice(150 / (k * s)), less = nice(v / 1.9); return (hi[a] - lo[a]) / s < 2 * v && less * k * s > 45 ? less : v; });      // squares of 60 to 150 pixels, smaller for a short axis
+    const value = scale.map(s => Math.min(...own.filter((v, a) => scale[a] === s))), step = value.map((v, a) => v * scale[a]);      // axes with one scale have the same squares
+    const far = lo.map((x, a) => Z[a] > 0 ? x : hi[a]), near = lo.map((x, a) => Z[a] > 0 ? hi[a] : x);                    // the box's sides away from the viewer, and towards the viewer
+    const at = (...q) => { const p = []; for (const [a, x] of q) p[a] = x; return this.project(p); };
+    const ticks = (a, from, to) => { const i = Math.ceil(from / step[a]), j = Math.floor(to / step[a]); return range(Math.max(0, j - i + 1)).map(m => (i + m) * step[a]); };
+    for (const [a, b, c] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {                       // one back side: axis a is fixed
+      const corners = [[lo[b], lo[c]], [hi[b], lo[c]], [hi[b], hi[c]], [lo[b], hi[c]]].map(([y, z]) => at([a, far[a]], [b, y], [c, z]));
+      g.beginPath(); corners.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath();
+      g.globalAlpha = 0.03; g.fillStyle = C.ink; g.fill(); g.globalAlpha = 1; g.strokeStyle = C.grid; g.lineWidth = 1; g.stroke();
+      for (const [u, v] of [[b, c], [c, b]]) {                                         // lines along v, one at every number of u
+        const slant = Math.sqrt(1 - Z[v] ** 2), gap = step[u] * k * Math.abs(Z[a]) / slant;              // pixels between two lines: they fade out as the side turns away
+        if (!(gap > 10)) continue;
+        const mid = f[u] + (far[a] - f[a]) / Z[a] * Z[u], half = Math.hypot(w, h) / 2 * slant / (k * Math.abs(Z[a]));      // only the lines that cross the drawing
+        g.globalAlpha = Math.min(1, (gap - 10) / 25);
+        for (const t of ticks(u, Math.max(lo[u], mid - half), Math.min(hi[u], mid + half))) stroke(g, [at([a, far[a]], [u, t], [v, lo[v]]), at([a, far[a]], [u, t], [v, hi[v]])], C.grid, 1);
+        g.globalAlpha = 1;
+      }
+    }
+    return () => {                                                                     // the numbers and names: drawn later, over the faded chunks
+    const centre = this.project(lo.map((x, a) => (x + hi[a]) / 2));
+    for (const [a, b, c] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {                       // one axis: on the lower one of its two edges of the outline (the third axis stands upright: on the left one)
+      const edges = [[far[b], near[c]], [near[b], far[c]]].map(([y, z]) => t => at([a, t], [b, y], [c, z])), mids = edges.map(e => e((lo[a] + hi[a]) / 2));
+      const [p, q] = [edges[0](lo[a]), edges[0](hi[a])], dx = q[0] - p[0], dy = q[1] - p[1], length = Math.hypot(dx, dy);
+      const which = (a === 2 ? mids[0][0] < mids[1][0] : mids[0][1] > mids[1][1]) ? 0 : 1, edge = edges[which];
+      const part = within(edge(lo[a]), edge(hi[a]), 0, 0, w, h);
+      if (length < 40 || !part) continue;                                              // it points at the viewer, or is outside the drawing
+      const side = Math.sign(-dy * (mids[which][0] - centre[0]) + dx * (mids[which][1] - centre[1])) || 1, nx = -dy / length * side, ny = dx / length * side;      // away from the box
+      const [from, to] = part.map(t => lo[a] + t * (hi[a] - lo[a])), every = [1, 2, 5, 10].find(e => e * step[a] * length / (hi[a] - lo[a]) > 32) || 20;
+      const digits = Math.max(0, -Math.floor(Math.log10(value[a]) + 1e-9));
+      let wide = 0;
+      stroke(g, [edge(from), edge(to)], C.muted, 1);
+      for (const t of ticks(a, from, to)) if (Math.round(t / step[a]) % every === 0) {
+        const [x, y] = edge(t), s = (Math.abs(t) < step[a] / 2 ? '0' : (t / scale[a]).toFixed(digits)).replace('-', '−');
+        stroke(g, [[x, y], [x + 5 * nx, y + 5 * ny]], C.muted, 1);
+        text(g, s, x + 10 * nx, y + 15 * ny, { align: nx > 0.4 ? 'left' : nx < -0.4 ? 'right' : 'center', taken }); wide = Math.max(wide, g.measureText(s).width);
+      }
+      const name = this.names[a] + this.panel.chain.unit, [x, y] = edge((from + to) / 2), away = 32 + Math.abs(nx) * wide, turn = Math.atan(dy / dx);
+      const l = g.measureText(name).width / 2, hx = Math.abs(Math.cos(turn)) * l + 8, hy = Math.abs(Math.sin(turn)) * l + 8, cx = clamp(x + away * nx, hx, w - hx), cy = clamp(y + away * ny, hy, h - hy);
+      if (!this.shown && Math.hypot(cx - x - away * nx, cy - y - away * ny) > 8) continue;       // zoomed in: no room for the name beside its numbers
+      g.save(); g.translate(cx, cy); g.rotate(turn); text(g, name, 0, 0, { colour: C.ink }); g.restore();
+      taken.push([cx - hx, cy - hy, cx + hx, cy + hy]);
+    }
+    this.square = +value[0].toPrecision(1);
+    };
+  }
   draw(g, w, h) {
-    const { chain, chosen, over } = this.panel;
+    const { chain, chosen, over, only } = this.panel;
     if (!chain) return;
     const n = chain.n, P = this.Q.map(q => this.project(q)), colour = i => chain.red(i) ? C.red : C.blue;
     const sizes = range(n).map(i => Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])).sort((a, b) => a - b), size = sizes[Math.floor(n * 0.75)];   // a typical action, in pixels
-    const o = [70, h - 44], taken = [[0, h - 92, 136, h], [w - 130, h - 34, w, h]];      // labels stay clear of the axes and the scale
+    const taken = [[w - 140, h - 26, w, h]];                                           // the places of the labels so far
     const band = clamp(size * 0.6, 8, 14), line = size > 18 ? 2.5 : 2, big = size > 18;
     const long = i => Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) > 12;
     const beside = (i, half, side, [x, y] = this.middle(i)) => {                       // a place for a text of this half width: side 1 is above or right of the path
@@ -378,30 +434,23 @@ class View {
       const d = side * (Math.abs(cos) > 0.3 ? Math.sign(cos) : Math.sign(sin)) * (band / 2 + 3 + half * Math.abs(sin) + 8 * Math.abs(cos));
       return [x + d * sin, y - d * cos];
     };
-    const free = half => ([x, y]) => !range(n).some(i => crosses(P[i], P[i + 1], x, y, half));
-    const label = (s, half, spots, how) => [...spots.filter(free(half)), spots[0]].some(q => text(g, s, ...q, { taken, ...how }));       // best where it hides neither the path nor another label
+    const free = half => ([x, y]) => !range(n).some(i => within(P[i], P[i + 1], x - half - 3, y - 10, x + half + 3, y + 10));
+    const label = (s, half, spots, how, must = !chain.part) => [...spots.filter(free(half)), ...(must ? [spots[0]] : [])].some(q => text(g, s, ...q, { taken, ...how }));       // where it hides neither the path nor another label; must: else on the path
     const strong = { colour: C.ink, bold: true };
-    const [a, b] = this.panel.only ? this.panel.part() : [0, n], shown = i => i >= a && i < b;
-    const path = (a, b) => {
+    const [a, b] = only ? this.panel.part() : [0, n], shown = i => i >= a && i < b;
+    const path = (g, a, b) => {
       for (let i = a; i < b; i++) if (chain.yellow(i)) stroke(g, [P[i], P[i + 1]], C.yellow, band, 'butt');
       for (const [from, to, c] of runs(n, chain.red)) if (from < b && to > a) stroke(g, P.slice(Math.max(from, a), Math.min(to, b) + 1), C[c], line);
       if (size > 7) for (let i = a; i < b; i++) { if (!big) disc(g, P[i + 1], 2, colour(i)); else if (long(i)) arrowHead(g, P[i], P[i + 1], 10, colour(i)); }
     };
-    if (this.panel.only) {                                                             // chunk view: the other chunks are faded, all at once, so that arrows on one spot do not add up
-      path(0, n); g.globalAlpha = 0.78; g.fillStyle = C.panel; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+    const numbers = this.grid(g, w, h, taken);
+    if (only) {                                                                        // chunk view: the other chunks are faded, all at once, so that arrows on one spot do not add up
+      const all = document.createElement('canvas'), q = all.getContext('2d');
+      all.width = g.canvas.width; all.height = g.canvas.height; q.setTransform(g.getTransform()); path(q, 0, n);
+      g.globalAlpha = 0.22; g.drawImage(all, 0, 0, w, h); g.globalAlpha = 1;
     }
-    const names = [];
-    for (const [name, v] of [...(chain.up ? [['up', chain.up]] : []), ['along', [1, 0, 0]], ['side 1', [0, 1, 0]], ['side 2', [0, 0, 1]]]) {      // which way the axes point now
-      const x = 30 * dot(this.R[0], v), y = -30 * dot(this.R[1], v), far = Math.hypot(x, y), up = name === 'up';
-      stroke(g, [o, [o[0] + x, o[1] + y]], up ? C.ink : C.muted, up ? 2 : 1);
-      if (up && far > 8) arrowHead(g, o, [o[0] + x, o[1] + y], 8, C.ink);
-      const how = { colour: up ? C.ink : C.muted, bold: up, taken: names }, tip = [o[0] + x, o[1] + y + (y / far) * 9];
-      if (far > 12) text(g, name, tip[0] + (x / far) * 19, tip[1], how) || text(g, name, tip[0] - 8, tip[1], { ...how, align: 'right' }) || text(g, name, tip[0] + 8, tip[1], { ...how, align: 'left' });
-    }
-    if (chain.enlarge) text(g, `sideways ×${chain.enlarge}`, w - 14, h - 17, { align: 'right' });
-    else { const cm = nice(110 / this.k), b = cm * this.k; stroke(g, [[w - 14 - b, h - 13], [w - 14, h - 13]], C.ink, 2, 'butt'); text(g, `${+cm.toPrecision(1)} cm`, w - 14 - b / 2, h - 24); }
-    stroke(g, [P[0], P[n]], C.line, 1);                                                // along: a straight line from the start to the end
-    path(a, b);
+    numbers();
+    path(g, a, b);
     for (const i of [big ? chosen : null, over]) if (i !== null && i < n) {             // outlined: the chosen one and the one under the pointer
       const part = [P[i], P[i + 1]];
       stroke(g, part, C.ink, band + 5, 'butt'); stroke(g, part, chain.yellow(i) ? C.yellow : C.panel, band, 'butt'); stroke(g, part, colour(i), line + 0.5, 'butt');
@@ -415,114 +464,46 @@ class View {
     }
     disc(g, P[0], 4, C.panel, C.ink); disc(g, P[n], 5, C.ink);
     for (const [x, y] of [P[0], P[n]]) taken.push([x - 7, y - 7, x + 7, y + 7]);
-    [P[0], P[n]].forEach(([x, y], i) => label(chain.ends[i], 18, [[x, y + 17], [x, y - 17], [x - 34, y], [x + 34, y]], strong));
+    [P[0], P[n]].forEach(([x, y], i) => label(chain.ends[i], 18, [[x, y + 17], [x, y - 17], [x - 34, y], [x + 34, y]], strong, true) || text(g, chain.ends[i], x, y + 17, strong));
     const inside = p => p[0] > 0 && p[1] > 0 && p[0] < w && p[1] < h;
     if (chain.part) for (let i = chain.part; i < n; i += chain.part) if (inside(P[i]) && (shown(i) || shown(i - 1))) {
-      const full = size > 30 || i === chain.part, half = full ? 30 : 9;
-      label((full ? 'chunk ' : '') + (i / chain.part + 1), half, [-1, 1].map(side => beside(i, half, side, P[i])), strong);
+      const name = String(i / chain.part + 1), spots = half => [-1, 1].map(side => beside(i, half, side, P[i]));
+      if (!((size > 30 || i === chain.part) && label('chunk ' + name, 30, spots(30), strong))) label(name, 9, spots(9), strong);
     }
     if (size > 24) for (let i = 0; i < n; i++)                                          // the numbers of the actions or steps, beside the arrows
       if (shown(i) && i !== chosen && inside(this.middle(i))) label(String(i + 1), 11, [1, -1].map(side => beside(i, 11, side)));
+    text(g, chain.enlarge ? `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
   }
 }
 
-// ---- along, side 1 and side 2, each over the number of the action (or denoising step) ----
-const LEFT = 58, RIGHT = 14, TOP = 20, NAME = 17, BOTTOM = 22;
-class Lines {
-  constructor(canvas, panel) {
-    Object.assign(this, { canvas, panel, a: 0, b: 1 });                                // the visible part: a .. b
-    this.redraw = surface(canvas, (g, w, h) => this.draw(g, w, h), () => {});
-    pointer(canvas, {
-      zoom: (s, x) => this.zoom(s, this.index(x)),
-      drag: dx => this.window(this.a - dx / this.scale, this.b - dx / this.scale),
-      hover: (x, y, e) => panel.hoverOn(this.pick(x), e, canvas),
-      click: x => { const i = this.pick(x); if (i !== null) panel.choose(i); },
-      leave: () => panel.hoverOn(null, null, canvas),
-    });
-  }
-  get scale() { return (this.canvas.clientWidth - LEFT - RIGHT) / (this.b - this.a); }
-  index(x) { return this.a + (x - LEFT) / this.scale; }
-  x(i) { return LEFT + (i - this.a) * this.scale; }
-  pick(x) { const i = Math.floor(this.index(x)); return x < LEFT || x > this.canvas.clientWidth - RIGHT || i < 0 || i >= this.panel.chain.n ? null : i; }
-  window(a, b) {
-    const n = this.panel.chain.n, size = clamp(b - a, Math.min(6, n), n);
-    this.a = clamp((a + b - size) / 2, 0, n - size); this.b = this.a + size; this.redraw();
-  }
-  zoom(s, i) { const n = this.panel.chain.n, size = clamp((this.b - this.a) / s, Math.min(6, n), n), t = (clamp(i, this.a, this.b) - this.a) / (this.b - this.a); this.a = clamp(i - t * size, 0, n - size); this.b = this.a + size; this.redraw(); }
-  keepInView(i) { const size = this.b - this.a; if (i < this.a) this.window(i - size * 0.2, i + size * 0.8); else if (i + 1 > this.b) this.window(i + 1 - size * 0.8, i + 1 + size * 0.2); }
-  draw(g, w, h) {
-    const { chain, chosen, over } = this.panel;
-    if (!chain) return;
-    const { Q, n, part } = chain, from = Math.floor(this.a), to = Math.min(n, Math.ceil(this.b)), s = this.scale, row = (h - TOP - BOTTOM) / 3 - NAME;
-    const clip = () => { g.save(); g.beginPath(); g.rect(LEFT, 0, w - LEFT - RIGHT, h); g.clip(); };
-    const every = [1, 2, 5, 10, 20, 50, 100].find(e => e * s >= 34) || 200;
-    clip();
-    if (part) for (let i = Math.ceil(from / part) * part; i <= to; i += part) stroke(g, [[this.x(i), TOP], [this.x(i), h - BOTTOM]], C.line, 1, 'butt');
-    if (chosen !== null) { g.globalAlpha = s < 5 ? 0.55 : 0.12; g.fillStyle = C.ink; g.fillRect(this.x(chosen), TOP, Math.max(s, 1.5), h - TOP - BOTTOM); g.globalAlpha = 1; }
-    g.restore();
-    ['along', 'side 1', 'side 2'].forEach((name, k) => {
-      const top = TOP + k * (row + NAME) + NAME, y = Q.slice(from, to + 1).map(q => q[k]);
-      let lo = Math.min(...y), hi = Math.max(...y); const pad = (hi - lo || 1) * 0.1; lo -= pad; hi += pad;
-      const Y = v => top + row - (v - lo) / (hi - lo) * row, step = nice((hi - lo) / 1.9), places = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-        stroke(g, [[LEFT, Y(v)], [w - RIGHT, Y(v)]], C.line, 1, 'butt');
-        text(g, (Math.abs(v) < step / 2 ? 0 : v).toFixed(places).replace('-', '−'), LEFT - 7, Y(v), { align: 'right' });
-      }
-      const P = i => [this.x(i), Y(Q[i][k])];
-      clip();
-      for (let i = from; i < to; i++) if (chain.yellow(i)) stroke(g, [P(i), P(i + 1)], C.yellow, clamp(s * 0.6, 9, 12), 'butt');
-      for (const [a, b, c] of runs(n, chain.red)) if (b >= from && a <= to) stroke(g, range(Math.min(b, to) - Math.max(a, from) + 1).map(i => P(i + Math.max(a, from))), C[c], 2);
-      if (s > 9) for (let i = from; i <= to; i++) disc(g, P(i), 2.6, chain.red(Math.min(i, n - 1)) ? C.red : C.blue);
-      if (over !== null && over >= from && over < to) { stroke(g, [[this.x(over + 0.5), top], [this.x(over + 0.5), top + row]], C.muted, 1, 'butt'); stroke(g, [P(over), P(over + 1)], C.ink, 4); }
-      g.restore();
-      text(g, name + chain.unit, LEFT, top - 8, { align: 'left', colour: C.ink, bold: true });
-    });
-    const taken = [];
-    if (chosen !== null && chosen + 1 > this.a && chosen < this.b) tag(g, String(chosen + 1), this.x(chosen + 0.5), h - BOTTOM + 12, w, taken);
-    text(g, chain.name, LEFT - 7, h - BOTTOM + 12, { align: 'right' });
-    for (let i = Math.ceil((from + 1) / every) * every; i <= to; i += every) if (i - 0.5 > this.a && i - 0.5 < this.b) text(g, String(i), this.x(i - 0.5), h - BOTTOM + 12, { taken });
-    if (part) {
-      text(g, 'chunk', LEFT - 7, 11, { align: 'right' });
-      for (let c = Math.floor(from / part); c * part < to; c++) { const x = (Math.max(this.x(c * part), LEFT) + Math.min(this.x(Math.min(n, (c + 1) * part)), w - RIGHT)) / 2; if (s * part > 20 || c % 5 === 0) text(g, String(c + 1), x, 11); }
-    }
-  }
-}
-
-// ---- one half of the page: the 3D drawing and the three lines of the same path ----
+// ---- one half of the page ----
 class Panel {
   constructor(id, choose, describe) {
     const box = $(id), find = q => box.querySelector(q);
-    Object.assign(this, { box, choose, describe, chain: null, chosen: null, over: null, only: false, standing: false });      // only: the chunk view, standing: upright
+    Object.assign(this, { box, choose, describe, chain: null, chosen: null, over: null, only: false, robot: false });       // only: the chunk view, robot: the grid in x, y, z
     [this.title, this.about, this.note] = ['h2', 'header p', '.note'].map(find);
-    this.view = new View(find('.view'), this); this.lines = new Lines(find('.lines'), this);
+    this.view = new View(find('canvas'), this);
     box.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) this[b.dataset.do](b); });
   }
   part() { const a = Math.floor(this.chosen / H) * H; return [a, Math.min(a + H, this.chain.n)]; }      // the chosen action's chunk
-  set(chain, keepTurn) { Object.assign(this, { chain, over: null, only: false }); this.lines.window(0, chain.n); this.view.set(keepTurn); hideTip(); }
-  redraw() { this.view.redraw(); this.lines.redraw(); }
+  set(chain, keepTurn) { Object.assign(this, { chain, over: null, only: false }); this.view.set(keepTurn); hideTip(); }
   hoverOn(i, e, canvas) {
     canvas.classList.toggle('on', i !== null);
-    if (i !== this.over) { this.over = i; this.redraw(); }
+    if (i !== this.over) { this.over = i; this.view.redraw(); }
     if (i === null) hideTip(); else showTip(this.describe(i), e);
   }
-  zoomBoth(s) { this.view.zoomOnChosen(s); this.lines.zoom(s, this.chosen === null ? (this.lines.a + this.lines.b) / 2 : this.chosen + 0.5); }
-  in() { this.zoomBoth(1.6); }
-  out() { this.zoomBoth(1 / 1.6); }
-  all() { this.only = false; this.view.first(); this.view.show(0, this.chain.n, true); this.lines.window(0, this.chain.n); }
-  chunk() {
-    const [a, b] = this.part();
-    this.only = true; this.view.show(a, b, true); this.lines.window(a - 1, b + 1);
-  }
-  upright(e) {
-    this.standing = !this.standing; e.setAttribute('aria-pressed', String(this.standing));
-    this.view.first(); if (this.only) this.chunk(); else this.all();
-  }
+  in() { this.view.zoomOnChosen(1.6); }
+  out() { this.view.zoomOnChosen(1 / 1.6); }
+  all() { this.only = false; this.view.R = first(this.robot); this.view.show(0, this.chain.n, true); }
+  chunk() { this.only = true; this.view.show(...this.part(), true); }
+  xyz(b) { this.robot = !this.robot; b.setAttribute('aria-pressed', String(this.robot)); this.view.set(); if (this.only) this.chunk(); }
   previous() { openAction(now.j - 1); }
   next() { openAction(now.j + 1); }
+  close() { closeSteps(); }
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------------
-const now = { r: null, j: 0, last: {} };                                               // the open rollout and action (from 0)
+const now = { r: null, j: null, last: {} };                                            // the open rollout and action (from 0; null: none)
 const place = i => `Chunk ${Math.floor(i / H) + 1}, action ${i % H + 1} of ${H}`;
 const values = i => ['x', 'y', 'z'].map((name, k) => `${name} ${signed(A[3 * (now.r.first + i) + k], 2)}`).join(', ') + ' cm';
 const actions = new Panel('actions', i => { openAction(i); if (innerWidth <= 720) steps.box.scrollIntoView({ behavior: 'smooth' }); }, i => {
@@ -535,37 +516,42 @@ const steps = new Panel('steps', () => {}, k => {
   return [`Denoising step ${k + 1}`, ...(k ? [`Turned ${angle.toFixed(2)}° from step ${k}`] : []), ...(steps.chain.yellow(k) ? [`Turns back: steps ${k}, ${k + 1}, ${k + 2}`] : [])];
 });
 
+function tellActions() {
+  const r = now.r;
+  actions.about.textContent = `${r.n} executed actions in ${r.chunks} chunks, ${r.alarm === null ? 'no alarm' : 'alarm at chunk ' + (r.alarm + 1)}.${now.j === null ? ' Click an action to open its denoising steps.' : ''}`;
+}
 function openRollout(r) {
-  now.r = now.last[r.ok] = r;
+  now.r = now.last[r.ok] = r; closeSteps();
   const E = chain(range(r.n).map(j => [...A.subarray(3 * (r.first + j), 3 * (r.first + j) + 3)]), 2, -1);      // cm; pointing as in action_path.py's figure
-  Object.assign(E, { red: j => r.alarm !== null && j >= r.alarm * H, yellow: j => TURN[r.first + j] === 1, part: H, ends: ['start', 'end'],
-    up: E.F.map(f => f[2]), unit: ' (cm)', name: 'action' });
+  Object.assign(E, { red: j => r.alarm !== null && j >= r.alarm * H, yellow: j => TURN[r.first + j] === 1, part: H, ends: ['start', 'end'], unit: ' (cm)' });
   actions.title.textContent = `Rollout ${r.id}, ${r.ok ? 'success' : 'failure'}`;
-  actions.about.textContent = `${r.n} executed actions in ${r.chunks} chunks, ${r.alarm === null ? 'no alarm' : 'alarm at chunk ' + (r.alarm + 1)}. Click an action to see its denoising steps.`;
   for (const b of $('list').children) b.setAttribute('aria-current', String(+b.dataset.id === r.id));
-  for (const d of [actions.view, actions.lines]) d.canvas.setAttribute('aria-label', `The ${r.n} executed actions of rollout ${r.id}, one after another`);
+  actions.view.canvas.setAttribute('aria-label', `The ${r.n} executed actions of rollout ${r.id}, one after another`);
   actions.set(E);
-  openAction(r.alarm === null ? 0 : r.alarm * H);
+}
+function closeSteps() {                              // no action is chosen: the executed actions have the whole width
+  now.j = actions.chosen = null; steps.box.hidden = true; actions.box.querySelector('[data-do=chunk]').disabled = true; hideTip(); tellActions();
+  if (actions.only) { actions.only = false; actions.view.show(0, actions.chain.n, true); } else if (actions.chain) { actions.view.resized(); actions.view.redraw(); }
 }
 function openAction(j) {
   const r = now.r;
   if (j < 0 || j >= r.n) return;
-  const follow = actions.only && Math.floor(j / H) !== Math.floor(now.j / H);
-  now.j = actions.chosen = j;
+  const opening = steps.box.hidden, follow = actions.only && Math.floor(j / H) !== Math.floor(now.j / H);
+  now.j = actions.chosen = j; steps.box.hidden = false; actions.box.querySelector('[data-do=chunk]').disabled = false; tellActions();
   const at = r.first + j, h = j % H, after = actions.chain.red(j);
   const vectors = range(K).map(k => range(3).map(x => -half(V[3 * (K * at + k) + x]) * W[h][x] / K));   // step k moves by -0.1 v_k, times W: what turn_backs compares
   const N = chain(vectors, 1, 1), wide = Math.max(...[1, 2].map(a => Math.max(...N.Q.map(q => q[a])) - Math.min(...N.Q.map(q => q[a]))));
-  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['noise', 'action'], unit: '', name: 'step',
+  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['noise', 'action'], unit: '',
     enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)) });
   const turns = range(K).filter(N.yellow).length;
   steps.title.textContent = `Denoising steps of action ${j + 1}`;
   steps.about.textContent = `${place(j)}: ${values(j)}. ${turns || 'No'} direction change${turns === 1 ? '' : 's'}.`;
-  steps.note.textContent = `Each arrow is one denoising step (−0.1 × velocity, scaled as in turn size), from the noise to the executed action. The path is almost straight, so side 1 and side 2 are drawn ${N.enlarge} times larger in 3D.`;
-  for (const d of [steps.view, steps.lines]) d.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);
+  steps.note.textContent = `Each arrow is one denoising step (−0.1 × velocity, scaled as in turn size), from the noise to the executed action. The path is almost straight, so side 1 and side 2 are drawn ${N.enlarge} times larger.`;
+  steps.view.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);
   steps.set(N, true);
   steps.box.querySelector('[data-do=previous]').disabled = j === 0; steps.box.querySelector('[data-do=next]').disabled = j === r.n - 1;
-  if (follow) actions.chunk(); else { actions.view.keepInView(j); actions.lines.keepInView(j); }
-  actions.redraw();
+  if (opening) actions.view.resized(); else if (follow) actions.chunk(); else actions.view.keepInView(j);
+  actions.view.redraw();
 }
 function openGroup(ok) {
   $('success').setAttribute('aria-pressed', String(ok)); $('failure').setAttribute('aria-pressed', String(!ok));
@@ -589,9 +575,10 @@ for (const [id, ok] of [['success', true], ['failure', false]]) {
 }
 addEventListener('keydown', e => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-  if (step && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openAction(now.j + step); }
+  if (now.j === null || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (step) { e.preventDefault(); openAction(now.j + step); } else if (e.key === 'Escape') closeSteps();
 });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColours(); actions.redraw(); steps.redraw(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColours(); actions.view.redraw(); steps.view.redraw(); });
 openGroup(false);
 }
 </script>

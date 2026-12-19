@@ -454,10 +454,12 @@ class View {
     const parts = [...range(n).map(i => [P[i], P[i + 1]]), ...sketch];
     const free = half => ([x, y]) => !parts.some(([p, q]) => within(p, q, x - half - 3, y - 10, x + half + 3, y + 10));
     const label = (s, half, spots, how) => [...spots.filter(free(half)), ...(chain.part ? [] : [spots[0]])].some(q => text(g, s, ...q, { taken, ...how }));      // where it hides neither the path nor another label; a denoising step: else on the path
+    const places = i => (chain.part ? [0.5] : [0.5, 0.3, 0.7]).flatMap(at => [1, -1].map(side => beside(i, 11, side, P[i].map((x, a) => x + at * (P[i + 1][a] - x)))));      // places for the number of an arrow
+    const held = [];                                                                   // the denoising steps: the names leave these places to the numbers if they can
     const name = (s, spots, how, extra = () => 0) => {                                                  // always written: at the first place where it covers least
       g.font = `${how.bold ? 600 : 400} 12px ${FONT}`;
       const half = g.measureText(s).width / 2, all = spots(half).map(([x, y]) => [x, y, [x - half - 3, y - 8, x + half + 3, y + 8]]);
-      const cost = all.map(([x, y, b]) => (b[0] < 0 || b[1] < 0 || b[2] > w || b[3] > h ? 100 : 0) + 10 * taken.filter(o => meet(b, o)).length + (free(half)([x, y]) ? 0 : 1) + extra([x, y]));
+      const cost = all.map(([x, y, b]) => (b[0] < 0 || b[1] < 0 || b[2] > w || b[3] > h ? 100 : 0) + 30 * taken.filter(o => meet(b, o)).length + 3 * held.filter(o => meet(b, o)).length + (free(half)([x, y]) ? 0 : 4) + extra([x, y]));
       const [x, y, b] = all[cost.indexOf(Math.min(...cost))];
       text(g, s, x, y, how); taken.push(b);
     };
@@ -493,15 +495,19 @@ class View {
       tag(g, String(chosen + 1), ...(spots.find(free(18)) || spots[0]), w, taken);
     }
     disc(g, P[0], 4, C.panel, C.ink); disc(g, P[n], 5, C.ink);
-    for (const [x, y] of [P[0], P[n]]) taken.push([x - 7, y - 7, x + 7, y + 7]);
+    for (const [x, y] of [P[0], P[n], ...(state ? [state] : [])]) taken.push([x - 7, y - 7, x + 7, y + 7]);
     const around = ([x, y], out, first) => half => {                                   // places around a point; first: to the side it stands out to, else below and above
-      const beside = [out, -out].map(s => [x + s * (half + 14), y]), near = [[x, y + 17], [x, y - 17]];
-      return [...(first ? [beside[0], ...near, beside[1]] : [...near, ...beside]), ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + a * (half + 2), y + b * 24])];
+      const beside = [out, -out].map(s => [x + s * (half + 14), y]), near = [[x, y + 17], [x, y - 17]], corner = d => [[out, 1], [-out, 1], [out, -1], [-out, -1]].map(([a, b]) => [x + a * (half + 2), y + b * d]);
+      return [...(first ? [beside[0], ...near, beside[1]] : [...near, ...beside]), ...corner(14), ...corner(24), [x, y + 30], [x, y - 30], ...corner(36)];
     };
-    [P[0], P[n]].forEach((p, i) => name(chain.ends[i], around(p, p[0] < P[i ? 0 : n][0] ? -1 : 1, state), strong));
+    if (state) for (let i = 0; i < n; i++) {
+      const p = places(i).filter(free(11)).map(([x, y]) => [x - 11, y - 8, x + 11, y + 8]).find(b => ![...taken, ...held].some(o => meet(b, o)));
+      if (p) held.push(p);
+    }
+    [P[0], P[n]].forEach((p, i) => chain.ends[i] && name(chain.ends[i], around(p, p[0] < P[i ? 0 : n][0] ? -1 : 1, state), strong));
     if (state) {
       const [x, y] = state, turn = Math.sign((P[0][0] - x) * (P[n][1] - y) - (P[0][1] - y) * (P[n][0] - x)) || 1;
-      disc(g, state, 4, C.muted); taken.push([x - 7, y - 7, x + 7, y + 7]);
+      disc(g, state, 4, C.muted);
       name('state', around(state, 1), strong);
       sketch.forEach(([p, q], i) => name(['noisy action', 'denoised action'][i], half => [0, 18, 36].flatMap(more => [1, -1].flatMap(out => [0.5, 0.35, 0.65, 0.2, 0.8].map(at => {      // beside its arrow, first outside of the triangle
         const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, s = (i ? 1 : -1) * turn * out, nx = -dy / l * s, ny = dx / l * s, d = 7 + more + half * Math.abs(nx) + 8 * Math.abs(ny);
@@ -515,7 +521,7 @@ class View {
     }
     if (size > (chain.part ? 24 : 15)) for (let i = 0; i < n; i++)                                          // the numbers of the actions or steps, beside the arrows
       if (shown(i) && i !== chosen && inside(this.middle(i)))
-        label(String(i + 1), 11, (chain.part ? [0.5] : [0.5, 0.3, 0.7]).flatMap(at => [1, -1].map(side => beside(i, 11, side, P[i].map((x, a) => x + at * (P[i + 1][a] - x))))));
+        label(String(i + 1), 11, places(i));
     text(g, state ? chain.enlarge === 1 ? '' : `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
   }
 }
@@ -586,18 +592,18 @@ function openAction(j) {
   const at = r.first + j, h = j % H, after = actions.chain.red(j);
   const vectors = range(K).map(k => range(3).map(x => -half(V[3 * (K * at + k) + x]) * W[h][x] / K));   // step k moves by -0.1 v_k, times W: what turn_backs compares
   const N = chain(vectors, 1, 1), wide = Math.max(...[1, 2].map(a => Math.max(...N.Q.map(q => q[a])) - Math.min(...N.Q.map(q => q[a]))));
-  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['noise', 'action'], unit: ' (std)',
+  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['', 'next state'], unit: ' (std)',
     enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)), state: [0.5, -0.45, 0].map(x => x * N.Q[K][0]) });      // the state: at a clear place in front of the path, not its real one
   steps.title.textContent = `Denoising steps of action ${j + 1}`;
   steps.about.textContent = `${place(j)}: ${values(j)}. ${changes(range(K).filter(N.yellow).length)}`;
-  steps.note.textContent = `Each arrow is one denoising step, from the noise to the executed action.
-Along: the direction from the noise to the action.
+  steps.note.textContent = `Each arrow is one denoising step, from the noisy action to the denoised (executed) action.
+Along: the direction from the first point to the next state.
 Side 1: the direction with the highest variation, perpendicular to along.
 Side 2: perpendicular to both.
 ${N.enlarge > 1 ? `Side 1 and side 2 are drawn ${N.enlarge} times larger, because they are too small to see.
-` : ''}Unit of the axes: standard deviations (std) of the normalized actions, not cm.
+` : ''}Unit of the axes: std, the typical spread of the model's normalized actions, not cm.
 ${values(j)} is the translation change of this action.
-The state and the two dashed arrows are schematic, not accurate.`;
+State, next state and the two dashed arrows are schematic, not accurate.`;
   steps.view.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);
   steps.set(N, true);
   steps.box.querySelector('[data-do=previous]').disabled = j === 0; steps.box.querySelector('[data-do=next]').disabled = j === r.n - 1;

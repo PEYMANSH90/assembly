@@ -51,7 +51,10 @@ header > :first-child { flex: 1 1 250px; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas.on { cursor: pointer; }
 canvas.drag { cursor: grabbing; }
-.note { padding: 6px 16px 10px; font-size: 13px; white-space: pre-line; }
+.note { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 6px 16px 10px; font-size: 13px; }
+.note p { white-space: pre-line; }
+.note:has([aria-expanded=false]) p { height: 20px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }      /* closed: only the first line */
+.note button { flex: none; padding: 0 9px; }
 #tip { position: fixed; z-index: 2; max-width: 330px; padding: 7px 10px; border-radius: 6px; background: var(--ink); color: var(--panel); font-size: 13px; pointer-events: none; white-space: pre-line; }
 #tip::first-line { font-weight: 600; }
 
@@ -99,11 +102,11 @@ canvas.drag { cursor: grabbing; }
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 actions that turn back</li>
     </ul>
     <canvas role="img"></canvas>
-    <p class="note">Along: the direction from the start to the end.
+    <div class="note"><p>Scroll to zoom, drag to turn, right-drag to move.
+Along: the direction from the start to the end.
 Side 1: the direction with the highest variation, perpendicular to along.
 Side 2: perpendicular to both.
-The x, y, z button shows the robot's own axes instead.
-Scroll to zoom, drag to turn, right-drag to move.</p>
+The x, y, z button shows the robot's own axes instead.</p><button type="button" aria-expanded="false">More ▾</button></div>
   </section>
   <section id="steps" hidden>
     <header>
@@ -121,7 +124,7 @@ Scroll to zoom, drag to turn, right-drag to move.</p>
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 steps that turn back</li>
     </ul>
     <canvas role="img"></canvas>
-    <p class="note"></p>
+    <div class="note"><p></p><button type="button" aria-expanded="false">More ▾</button></div>
   </section>
 </main>
 <div id="tip" hidden></div>
@@ -531,7 +534,7 @@ class Panel {
   constructor(id, choose, describe) {
     const box = $(id), find = q => box.querySelector(q);
     Object.assign(this, { box, choose, describe, chain: null, chosen: null, over: null, only: false, robot: false });       // only: the chunk view, robot: the grid in x, y, z
-    [this.title, this.about, this.note] = ['h3', 'header p', '.note'].map(find);
+    [this.title, this.about, this.note] = ['h3', 'header p', '.note p'].map(find);
     this.view = new View(find('canvas'), this);
     box.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) this[b.dataset.do](b); });
   }
@@ -597,7 +600,7 @@ function openAction(j) {
     enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)), state: [0.5, -0.45, 0].map(x => x * N.Q[K][0]) });      // the state: at a clear place in front of the path, not its real one
   steps.title.textContent = `Denoising steps of action ${j + 1}`;
   steps.about.textContent = `${place(j)}: ${values(j)}. ${changes(range(K).filter(N.yellow).length)}`;
-  steps.note.textContent = `Each arrow is one denoising step, from the noisy action to the denoised action.
+  steps.note.textContent = `Each arrow is one denoising step, from noisy to denoised action.
 Only the denoised (executed) action is used by the robot.
 Along: the direction from the first point to the next state.
 Side 1: the direction with the highest variation, perpendicular to along.
@@ -632,6 +635,9 @@ for (const [id, ok] of [['success', true], ['failure', false]]) {
   $(id).querySelector('span').textContent = `${rollouts.filter(r => r.ok === ok).length} rollouts`;
   $(id).addEventListener('click', () => openGroup(ok));
 }
+for (const b of document.querySelectorAll('.note button')) b.addEventListener('click', () => {      // the text below a drawing: one line or all of it
+  const open = b.getAttribute('aria-expanded') === 'false'; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Less ▴' : 'More ▾';
+});
 addEventListener('keydown', e => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (now.j === null || e.altKey || e.ctrlKey || e.metaKey) return;

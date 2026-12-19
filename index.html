@@ -102,11 +102,7 @@ canvas.drag { cursor: grabbing; }
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 actions that turn back</li>
     </ul>
     <canvas role="img"></canvas>
-    <div class="note"><p>Scroll to zoom, drag to turn, right-drag to move.
-Along: the direction from the start to the end.
-Side 1: the direction with the highest variation, perpendicular to along.
-Side 2: perpendicular to both.
-The x, y, z button shows the robot's own axes instead.</p><button type="button" aria-expanded="false">More ▾</button></div>
+    <div class="note"><p></p><button type="button" aria-expanded="false">More ▾</button></div>
   </section>
   <section id="steps" hidden>
     <header>
@@ -223,6 +219,10 @@ function within(p, q, x0, y0, x1, y1) {              // the part of the line p -
     from = Math.max(from, Math.min(u, v)); to = Math.min(to, Math.max(u, v));
   }
   return from <= to ? [from, to] : null;
+}
+function crossing(a, b, p, q) {                      // do the lines a -> b and p -> q cross?
+  const side = (o, u, v) => Math.sign((u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]));
+  return side(a, b, p) !== side(a, b, q) && side(p, q, a) !== side(p, q, b);
 }
 function distance([x, y], a, b) {                    // from a place to the line a -> b
   const vx = b[0] - a[0], vy = b[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1);
@@ -448,15 +448,16 @@ class View {
     const taken = [[w - 140, h - 26, w, h]];                                           // the places of the labels so far
     const band = clamp(size * 0.6, 8, 14), line = size > 18 ? 2.5 : 2, big = size > 18;
     const long = i => Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) > 12;
-    const beside = (i, half, side, [x, y] = this.middle(i)) => {                       // a place for a text of this half width: side 1 is above or right of the path
+    const beside = (i, half, side, [x, y] = this.middle(i), tall = 8, more = 0) => {   // a place for a text of this half width and half height: side 1 is above or right of the path
       const t = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]), cos = Math.cos(t), sin = Math.sin(t);
-      const d = side * (Math.abs(cos) > 0.3 ? Math.sign(cos) : Math.sign(sin)) * (band / 2 + 3 + half * Math.abs(sin) + 8 * Math.abs(cos));
+      const d = side * (Math.abs(cos) > 0.3 ? Math.sign(cos) : Math.sign(sin)) * (band / 2 + 3 + more + half * Math.abs(sin) + tall * Math.abs(cos));
       return [x + d * sin, y - d * cos];
     };
     const state = this.state && this.project(this.state), sketch = state ? [[state, P[0]], [state, P[n]]] : [];      // schematic: the noisy and the denoised action
     const parts = [...range(n).map(i => [P[i], P[i + 1]]), ...sketch];
-    const free = half => ([x, y]) => !parts.some(([p, q]) => within(p, q, x - half - 3, y - 10, x + half + 3, y + 10));
-    const label = (s, half, spots, how) => [...spots.filter(free(half)), ...(chain.part ? [] : [spots[0]])].some(q => text(g, s, ...q, { taken, ...how }));      // where it hides neither the path nor another label; a denoising step: else on the path
+    const spans = parts.map(([p, q]) => [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]);
+    const free = (half, tall = 8) => ([x, y]) => { const b = [x - half - 3, y - tall - 2, x + half + 3, y + tall + 2]; return !parts.some(([p, q], i) => meet(b, spans[i]) && within(p, q, ...b)); };
+    const label = (s, half, spots) => spots.some(q => free(half)(q) && text(g, s, ...q, { taken })) || (!chain.part && text(g, s, ...spots[0], { taken }));      // where it hides neither the path nor another label; a denoising step: else on the path
     const places = i => (chain.part ? [0.5] : [0.5, 0.3, 0.7]).flatMap(at => [1, -1].map(side => beside(i, 11, side, P[i].map((x, a) => x + at * (P[i + 1][a] - x)))));      // places for the number of an arrow
     const held = [];                                                                   // the denoising steps: the names leave these places to the numbers if they can
     const name = (s, spots, how, extra = () => 0) => {                                                  // always written: at the first place where it covers least
@@ -518,13 +519,40 @@ class View {
       }))), { colour: C.ink }, at => distance(at, p, q) < distance(at, ...sketch[1 - i]) ? 0 : 5));
     }
     const inside = p => p[0] > 0 && p[1] > 0 && p[0] < w && p[1] < h;
-    if (chain.part) for (let i = chain.part; i < n; i += chain.part) if (inside(P[i]) && (shown(i) || shown(i - 1))) {
-      const name = String(i / chain.part + 1), spots = half => [-1, 1].map(side => beside(i, half, side, P[i]));
-      if (!((size > 30 || i === chain.part) && label('chunk ' + name, 30, spots(30), strong))) label(name, 9, spots(9), strong);
+    const numberAll = () => {                                                          // the numbers of the actions or steps, beside the arrows
+      if (size > (chain.part ? 24 : 15)) for (let i = 0; i < n; i++) if (shown(i) && i !== chosen && inside(this.middle(i))) label(String(i + 1), 11, places(i));
+    };
+    if (only || !chain.part) numberAll();
+    let said = false;                                                                  // one of the labels says that these are chunks
+    const chunk = (c, rows) => {                                                       // a chunk's number and its mean below it: at the middle of the chunk, or as near to it as they hide nothing; further away with a thin line
+      const from = c * chain.part, to = Math.min(from + chain.part, n), off = i => Math.abs(i - (from + to - 1) / 2);
+      const at = range(to - from).map(i => from + i).filter(i => inside(this.middle(i))).sort((i, j) => off(i) - off(j));
+      const places = rows.flatMap(more => at.flatMap(i => [-1, 1].map(side => [i, side, more])));
+      if (only) places.sort(([i], [j]) => off(i) - off(j));                            // the chunk view: rather above the numbers than away from the middle
+      for (const word of size > 30 || !said ? ['chunk ', ''] : ['']) {
+        g.font = `600 12px ${FONT}`;
+        const half = Math.max(g.measureText(word + (c + 1)).width, g.measureText('0.00').width) / 2;
+        for (const [i, side, more] of places) {
+          const m = this.middle(i), [x, y] = beside(i, half, side, m, 15, more), b = [x - half - 3, y - 15, x + half + 3, y + 15];
+          if (b[0] < 0 || b[1] < 0 || b[2] > w || b[3] > h || taken.some(o => meet(b, o)) || !free(half, 15)([x, y])) continue;
+          if (more && !only) {                                                         // the line from the chunk to its label: over no other label and no other part of the path
+            const end = within(m, [x, y], ...b)[0], l = Math.hypot(x - m[0], y - m[1]), on = u => [m[0] + u * (x - m[0]), m[1] + u * (y - m[1])], p = on(Math.min(end, 12 / l)), q = on(end);
+            if (taken.some(o => within(p, q, ...o)) || parts.some(([u, v]) => crossing(p, q, u, v))) continue;
+            stroke(g, [on(Math.min(end, band / 2 / l)), q], C.muted, 1);
+            for (let d = 0; d <= 1; d += 4 / (end * l)) { const [u, v] = on(d * end); taken.push([u - 3, v - 3, u + 3, v + 3]); }
+          }
+          text(g, word + (c + 1), x, y - 7, strong); text(g, chain.means[c], x, y + 7, { colour: C.ink }); taken.push(b); said ||= word !== '';
+          return true;
+        }
+      }
+      return false;
+    };
+    if (chain.part) {
+      const all = [...new Set([...(chosen === null ? [] : [Math.floor(chosen / chain.part)]), ...(chain.alarm === null ? [] : [chain.alarm]), ...chain.means.keys()])].filter(c => shown(c * chain.part));      // first the chosen chunk and the one with the alarm
+      const left = all.filter(c => !chunk(c, only ? [0, 18, 36] : [0]));
+      for (const c of left) chunk(c, w > 560 ? [20, 36, 52, 68, 84] : [20, 36]);
+      if (!only) numberAll();
     }
-    if (size > (chain.part ? 24 : 15)) for (let i = 0; i < n; i++)                                          // the numbers of the actions or steps, beside the arrows
-      if (shown(i) && i !== chosen && inside(this.middle(i)))
-        label(String(i + 1), 11, places(i));
     text(g, state ? chain.enlarge === 1 ? '' : `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
   }
 }
@@ -559,12 +587,17 @@ class Panel {
 const now = { r: null, j: null, last: {} };                                            // the open rollout and action (from 0; null: none)
 const place = i => `Chunk ${Math.floor(i / H) + 1}, action ${i % H + 1} of ${H}`;
 const changes = n => `${n || 'No'} direction change${n === 1 ? '' : 's'}.`;
+const turns = (r, c) => {                                                              // chunk c of a rollout: its turns, and its possible turns = its groups of 3 executed actions in a row
+  const a = r.first + c * H, b = Math.min(a + H, r.first + r.n);
+  return [TURN.subarray(a + 1, b - 1).reduce((x, y) => x + y, 0), Math.max(0, b - a - 2)];
+};
+const mean = ([some, possible]) => possible ? (some / possible).toFixed(2) : '–';
 const denoised = i => [...A.subarray(3 * i, 3 * i + 3)], executed = i => denoised(i).map(x => clamp(x, -1, 1));      // cm; the simulator cuts every value to 1 cm
 const xyz = v => v.map((x, k) => `${'xyz'[k]}\u00a0${signed(x, 2)}`).join(', ') + '\u00a0cm', values = i => xyz(executed(now.r.first + i));
 const actions = new Panel('actions', i => { openAction(i); if (innerWidth <= 720) steps.box.scrollIntoView({ behavior: 'smooth' }); }, i => {
-  const r = now.r, c = Math.floor(i / H);
+  const r = now.r, c = Math.floor(i / H), [some, possible] = turns(r, c);
   return [`Action ${i + 1}`, place(i), values(i),
-    ...(TURN[r.first + i] ? [`Turns back: actions ${i}, ${i + 1}, ${i + 2}`] : []), `CUSUM of the chunk ${r.S[c].toFixed(3)} (threshold ${D.h})`];
+    ...(TURN[r.first + i] ? [`Turns back: actions ${i}, ${i + 1}, ${i + 2}`] : []), `Turns in the chunk: ${possible ? `${some} of ${possible} possible = ${mean([some, possible])}` : 'not possible, fewer than 3 actions'}`, `CUSUM of the chunk ${r.S[c].toFixed(3)} (threshold ${D.h})`];
 });
 const steps = new Panel('steps', () => {}, k => {
   const z = steps.chain.vectors, angle = k ? Math.atan2(Math.hypot(...cross(z[k - 1], z[k])), dot(z[k - 1], z[k])) * 180 / Math.PI : 0;
@@ -578,7 +611,16 @@ function tellActions() {
 function openRollout(r) {
   now.r = now.last[r.ok] = r; closeSteps();
   const E = chain(range(r.n).map(j => executed(r.first + j)), 2, -1);      // cm; pointing as in action_path.py's figure
-  Object.assign(E, { red: j => r.alarm !== null && j >= r.alarm * H, yellow: j => TURN[r.first + j] === 1, part: H, ends: ['start', 'end'], unit: ' (cm)' });
+  Object.assign(E, { red: j => r.alarm !== null && j >= r.alarm * H, yellow: j => TURN[r.first + j] === 1, part: H, ends: ['start', 'end'], unit: ' (cm)', alarm: r.alarm, means: range(r.chunks).map(c => mean(turns(r, c))) });
+  actions.note.textContent = `Number at each chunk: its turns divided by its possible turns.
+A turn is a direction change: 3 actions in a row that turn back. So a chunk of ${H} actions has ${H - 2} possible turns.
+Turns across two chunks are yellow too, but they are not in this number.
+All chunks: ${E.means.map((m, c) => `${c + 1}:\u00a0${m}`).join(', ')}.${E.means.includes('–') ? ' –\u00a0means fewer than 3 actions.' : ''}
+Scroll to zoom, drag to rotate, right-drag to move.
+Along: the direction from the start to the end.
+Side 1: the direction with the highest variation, perpendicular to along.
+Side 2: perpendicular to both.
+The x, y, z button shows the robot's own axes instead.`;
   actions.title.textContent = `Rollout ${r.id}, ${r.ok ? 'success' : 'failure'}`;
   for (const b of $('list').children) b.setAttribute('aria-current', String(+b.dataset.id === r.id));
   actions.view.canvas.setAttribute('aria-label', `The ${r.n} executed actions of rollout ${r.id}, one after another`);

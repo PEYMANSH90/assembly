@@ -17,6 +17,7 @@ html, body { height: 100%; }
 body { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 1px; min-height: 620px; background: var(--line); color: var(--ink); font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }
 h1 { font-size: 20px; line-height: 24px; text-transform: capitalize; }
 h2 { font-size: 18px; line-height: 23px; }
+h3 { font-size: 14px; line-height: 20px; }
 p, li { color: var(--muted); }
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
@@ -50,7 +51,7 @@ header > :first-child { flex: 1 1 250px; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas.on { cursor: pointer; }
 canvas.drag { cursor: grabbing; }
-.note { padding: 6px 16px 10px; font-size: 13px; }
+.note { padding: 6px 16px 10px; font-size: 13px; white-space: pre-line; }
 #tip { position: fixed; z-index: 2; max-width: 330px; padding: 7px 10px; border-radius: 6px; background: var(--ink); color: var(--panel); font-size: 13px; pointer-events: none; white-space: pre-line; }
 #tip::first-line { font-weight: 600; }
 
@@ -83,7 +84,7 @@ canvas.drag { cursor: grabbing; }
 <main>
   <section id="actions">
     <header>
-      <div><h2></h2><p></p></div>
+      <div><h2>Action space</h2><h3></h3><p></p></div>
       <div class="tools">
         <button type="button" class="sign" data-do="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" class="sign" data-do="in" aria-label="Zoom in" title="Zoom in">+</button>
@@ -98,11 +99,15 @@ canvas.drag { cursor: grabbing; }
       <li><i class="wide" style="--c: var(--yellow)"></i>Direction change: the middle one of 3 actions that turn back</li>
     </ul>
     <canvas role="img"></canvas>
-    <p class="note">Scroll to zoom, drag to turn, right-drag to move. The path adds up the actions: what the robot was told to do, not where the hand went. Along points from the start to the end, side 1 and side 2 are across it; the x, y, z button shows the robot's own axes instead.</p>
+    <p class="note">Along: the direction from the start to the end.
+Side 1: the direction with the highest variation, perpendicular to along.
+Side 2: perpendicular to both.
+The x, y, z button shows the robot's own axes instead.
+Scroll to zoom, drag to turn, right-drag to move.</p>
   </section>
   <section id="steps" hidden>
     <header>
-      <div><h2></h2><p></p></div>
+      <div><h2>Denoising space</h2><h3></h3><p></p></div>
       <div class="tools">
         <button type="button" class="sign" data-do="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" class="sign" data-do="in" aria-label="Zoom in" title="Zoom in">+</button>
@@ -131,7 +136,10 @@ const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i
 const A = new Float32Array(bytes(D.a).buffer), V = new Uint16Array(bytes(D.v).buffer), TURN = bytes(D.turn), BACK = bytes(D.back);
 const half = h => (h & 0x8000 ? -1 : 1) * (h & 0x7c00 ? (1024 + (h & 1023)) * 2 ** ((h >> 10 & 31) - 25) : (h & 1023) * 2 ** -24);   // a 16-bit float
 let count = 0;
-for (const r of rollouts) { r.first = count; count += r.chunks * H; }                // where the rollout's actions start in A, V, TURN, BACK
+for (const r of rollouts) {
+  r.first = count; count += r.chunks * H;                                            // where the rollout's actions start in A, V, TURN, BACK
+  r.turns = TURN.subarray(r.first, r.first + r.n).reduce((a, b) => a + b, 0);        // its direction changes: the yellow actions
+}
 
 const range = n => [...Array(n).keys()];
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
@@ -190,12 +198,14 @@ function arrowHead(g, p, q, size, colour) {
   for (const s of [-0.42, 0.42]) g.lineTo(q[0] - size * Math.cos(a + s), q[1] - size * Math.sin(a + s));
   g.fill();
 }
+const meet = (b, o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1];        // do two boxes [left, top, right, bottom] overlap?
 function text(g, s, x, y, { align = 'center', colour = C.muted, bold = false, taken = null } = {}) {     // taken: boxes to stay clear of
   g.font = `${bold ? 600 : 400} 12px ${FONT}`;
   const w = g.measureText(s).width, left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   if (taken) {
     const b = [left - 3, y - 8, left + w + 3, y + 8];
-    if (taken.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return false;
+    if (b[0] < 0 || b[1] < 0 || b[2] > g.canvas.clientWidth || b[3] > g.canvas.clientHeight) return false;      // never cut off at the border
+    if (taken.some(o => meet(b, o))) return false;
     taken.push(b);
   }
   g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = C.panel; g.strokeText(s, left, y);
@@ -210,6 +220,10 @@ function within(p, q, x0, y0, x1, y1) {              // the part of the line p -
     from = Math.max(from, Math.min(u, v)); to = Math.min(to, Math.max(u, v));
   }
   return from <= to ? [from, to] : null;
+}
+function distance([x, y], a, b) {                    // from a place to the line a -> b
+  const vx = b[0] - a[0], vy = b[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1);
+  return Math.hypot(a[0] + t * vx - x, a[1] + t * vy - y);
 }
 function tag(g, s, x, y, w, taken) {                 // the number of the chosen action, on a dark label
   g.font = `600 12px ${FONT}`;
@@ -286,7 +300,7 @@ class View {
   set(keepTurn) {
     const { chain, robot } = this.panel, s = chain.enlarge || 1;
     this.names = robot ? ['x', 'y', 'z'] : ['along', 'side 1', 'side 2']; this.scale = [1, s, s];
-    this.Q = robot ? chain.P : chain.Q.map(q => [q[0], s * q[1], s * q[2]]);
+    this.Q = robot ? chain.P : chain.Q.map(q => [q[0], s * q[1], s * q[2]]); this.state = chain.state || null;
     if (!keepTurn) this.R = first(robot);
     this.show();
   }
@@ -318,7 +332,7 @@ class View {
   }
   middle(i, at) { const p = this.project(this.Q[i], at), q = this.project(this.Q[i + 1], at); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }
   box(from, to) {                                    // the box of the grid: a little larger than this part of the path, and never flat
-    const S = this.Q.slice(from, to + 1), lo = range(3).map(a => Math.min(...S.map(q => q[a]))), hi = range(3).map(a => Math.max(...S.map(q => q[a])));
+    const S = [...this.Q.slice(from, to + 1), ...(this.state ? [this.state] : [])], lo = range(3).map(a => Math.min(...S.map(q => q[a]))), hi = range(3).map(a => Math.max(...S.map(q => q[a])));
     const size = Math.max(...hi.map((x, a) => x - lo[a])) || 1, pad = hi.map((x, a) => Math.max(0.05 * size, (0.2 * size - x + lo[a]) / 2));
     return { lo: lo.map((x, a) => x - pad[a]), hi: hi.map((x, a) => x + pad[a]) };
   }
@@ -365,8 +379,7 @@ class View {
     const nearest = (from, to) => {
       let best = null, near = 14;
       for (let i = from; i < to; i++) {
-        const [a, b] = [P[i], P[i + 1]], vx = b[0] - a[0], vy = b[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1);
-        const d = Math.hypot(a[0] + t * vx - x, a[1] + t * vy - y);
+        const d = distance([x, y], P[i], P[i + 1]);
         if (d < near) { near = d; best = i; }
       }
       return best;
@@ -401,7 +414,7 @@ class View {
       const [p, q] = [edges[0](lo[a]), edges[0](hi[a])], dx = q[0] - p[0], dy = q[1] - p[1], length = Math.hypot(dx, dy);
       const which = (a === 2 ? mids[0][0] < mids[1][0] : mids[0][1] > mids[1][1]) ? 0 : 1, edge = edges[which];
       const part = within(edge(lo[a]), edge(hi[a]), 0, 0, w, h);
-      if (length < 40 || !part) continue;                                              // it points at the viewer, or is outside the drawing
+      if (length < 28 || !part) continue;                                              // it points at the viewer, or is outside the drawing
       const side = Math.sign(-dy * (mids[which][0] - centre[0]) + dx * (mids[which][1] - centre[1])) || 1, nx = -dy / length * side, ny = dx / length * side;      // away from the box
       const [from, to] = part.map(t => lo[a] + t * (hi[a] - lo[a])), every = [1, 2, 5, 10].find(e => e * step[a] * length / (hi[a] - lo[a]) > 32) || 20;
       const digits = Math.max(0, -Math.floor(Math.log10(value[a]) + 1e-9));
@@ -412,11 +425,14 @@ class View {
         stroke(g, [[x, y], [x + 5 * nx, y + 5 * ny]], C.muted, 1);
         text(g, s, x + 10 * nx, y + 15 * ny, { align: nx > 0.4 ? 'left' : nx < -0.4 ? 'right' : 'center', taken }); wide = Math.max(wide, g.measureText(s).width);
       }
-      const name = this.names[a] + this.panel.chain.unit, [x, y] = edge((from + to) / 2), away = 32 + Math.abs(nx) * wide, turn = Math.atan(dy / dx);
-      const l = g.measureText(name).width / 2, hx = Math.abs(Math.cos(turn)) * l + 8, hy = Math.abs(Math.sin(turn)) * l + 8, cx = clamp(x + away * nx, hx, w - hx), cy = clamp(y + away * ny, hy, h - hy);
-      if (!this.shown && Math.hypot(cx - x - away * nx, cy - y - away * ny) > 8) continue;       // zoomed in: no room for the name beside its numbers
-      g.save(); g.translate(cx, cy); g.rotate(turn); text(g, name, 0, 0, { colour: C.ink }); g.restore();
-      taken.push([cx - hx, cy - hy, cx + hx, cy + hy]);
+      const name = this.names[a] + this.panel.chain.unit, [x, y] = edge((from + to) / 2), away = 32 + Math.abs(nx) * wide, turn = Math.atan(dy / dx), cos = Math.cos(turn), sin = Math.sin(turn);
+      const l = g.measureText(name).width / 2, hx = Math.abs(cos) * l + 8, hy = Math.abs(sin) * l + 8;
+      const pieces = ([x, y]) => range(9).map(i => (i / 4 - 1) * l).map(s => [x + s * cos - 6, y + s * sin - 6, x + s * cos + 6, y + s * sin + 6]);      // the turned name as small boxes
+      const spots = [0, -10, 10, -20, 20, -30, 30].map(s => [x + away * nx + s * dx / length, y + away * ny + s * dy / length])                           // beside the middle of the axis, or a little along it
+        .map(([u, v]) => [clamp(u, hx, w - hx), clamp(v, hy, h - hy), u, v]).filter(([x, y, u, v]) => this.shown || Math.hypot(x - u, y - v) <= 8);        // zoomed in: only where there is room beside the numbers
+      const spot = spots.find(p => !pieces(p).some(b => taken.some(o => meet(b, o)))) || (length < 40 ? null : spots[0]);                                  // the name of a short axis: only where it covers nothing
+      if (!spot) continue;
+      g.save(); g.translate(spot[0], spot[1]); g.rotate(turn); text(g, name, 0, 0, { colour: C.ink }); g.restore(); taken.push(...pieces(spot));
     }
     this.square = +value[0].toPrecision(1);
     };
@@ -434,8 +450,17 @@ class View {
       const d = side * (Math.abs(cos) > 0.3 ? Math.sign(cos) : Math.sign(sin)) * (band / 2 + 3 + half * Math.abs(sin) + 8 * Math.abs(cos));
       return [x + d * sin, y - d * cos];
     };
-    const free = half => ([x, y]) => !range(n).some(i => within(P[i], P[i + 1], x - half - 3, y - 10, x + half + 3, y + 10));
-    const label = (s, half, spots, how, must = !chain.part) => [...spots.filter(free(half)), ...(must ? [spots[0]] : [])].some(q => text(g, s, ...q, { taken, ...how }));       // where it hides neither the path nor another label; must: else on the path
+    const state = this.state && this.project(this.state), sketch = state ? [[state, P[0]], [state, P[n]]] : [];      // schematic: the noisy and the denoised action
+    const parts = [...range(n).map(i => [P[i], P[i + 1]]), ...sketch];
+    const free = half => ([x, y]) => !parts.some(([p, q]) => within(p, q, x - half - 3, y - 10, x + half + 3, y + 10));
+    const label = (s, half, spots, how) => [...spots.filter(free(half)), ...(chain.part ? [] : [spots[0]])].some(q => text(g, s, ...q, { taken, ...how }));      // where it hides neither the path nor another label; a denoising step: else on the path
+    const name = (s, spots, how, extra = () => 0) => {                                                  // always written: at the first place where it covers least
+      g.font = `${how.bold ? 600 : 400} 12px ${FONT}`;
+      const half = g.measureText(s).width / 2, all = spots(half).map(([x, y]) => [x, y, [x - half - 3, y - 8, x + half + 3, y + 8]]);
+      const cost = all.map(([x, y, b]) => (b[0] < 0 || b[1] < 0 || b[2] > w || b[3] > h ? 100 : 0) + 10 * taken.filter(o => meet(b, o)).length + (free(half)([x, y]) ? 0 : 1) + extra([x, y]));
+      const [x, y, b] = all[cost.indexOf(Math.min(...cost))];
+      text(g, s, x, y, how); taken.push(b);
+    };
     const strong = { colour: C.ink, bold: true };
     const [a, b] = only ? this.panel.part() : [0, n], shown = i => i >= a && i < b;
     const path = (g, a, b) => {
@@ -450,6 +475,11 @@ class View {
       g.globalAlpha = 0.22; g.drawImage(all, 0, 0, w, h); g.globalAlpha = 1;
     }
     numbers();
+    for (const [p, q] of sketch) {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]), tip = q.map((x, i) => x - 8 * (x - p[i]) / l);
+      if (l < 20) continue;                                                            // it points at the viewer
+      g.setLineDash([6, 4]); stroke(g, [p, tip], C.muted, 1.5, 'butt'); g.setLineDash([]); arrowHead(g, p, tip, 10, C.muted);
+    }
     path(g, a, b);
     for (const i of [big ? chosen : null, over]) if (i !== null && i < n) {             // outlined: the chosen one and the one under the pointer
       const part = [P[i], P[i + 1]];
@@ -464,15 +494,29 @@ class View {
     }
     disc(g, P[0], 4, C.panel, C.ink); disc(g, P[n], 5, C.ink);
     for (const [x, y] of [P[0], P[n]]) taken.push([x - 7, y - 7, x + 7, y + 7]);
-    [P[0], P[n]].forEach(([x, y], i) => label(chain.ends[i], 18, [[x, y + 17], [x, y - 17], [x - 34, y], [x + 34, y]], strong, true) || text(g, chain.ends[i], x, y + 17, strong));
+    const around = ([x, y], out, first) => half => {                                   // places around a point; first: to the side it stands out to, else below and above
+      const beside = [out, -out].map(s => [x + s * (half + 14), y]), near = [[x, y + 17], [x, y - 17]];
+      return [...(first ? [beside[0], ...near, beside[1]] : [...near, ...beside]), ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + a * (half + 2), y + b * 24])];
+    };
+    [P[0], P[n]].forEach((p, i) => name(chain.ends[i], around(p, p[0] < P[i ? 0 : n][0] ? -1 : 1, state), strong));
+    if (state) {
+      const [x, y] = state, turn = Math.sign((P[0][0] - x) * (P[n][1] - y) - (P[0][1] - y) * (P[n][0] - x)) || 1;
+      disc(g, state, 4, C.muted); taken.push([x - 7, y - 7, x + 7, y + 7]);
+      name('state', around(state, 1), strong);
+      sketch.forEach(([p, q], i) => name(['noisy action', 'denoised action'][i], half => [0, 18, 36].flatMap(more => [1, -1].flatMap(out => [0.5, 0.35, 0.65, 0.2, 0.8].map(at => {      // beside its arrow, first outside of the triangle
+        const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, s = (i ? 1 : -1) * turn * out, nx = -dy / l * s, ny = dx / l * s, d = 7 + more + half * Math.abs(nx) + 8 * Math.abs(ny);
+        return [p[0] + at * dx + d * nx, p[1] + at * dy + d * ny];
+      }))), { colour: C.ink }, at => distance(at, p, q) < distance(at, ...sketch[1 - i]) ? 0 : 5));
+    }
     const inside = p => p[0] > 0 && p[1] > 0 && p[0] < w && p[1] < h;
     if (chain.part) for (let i = chain.part; i < n; i += chain.part) if (inside(P[i]) && (shown(i) || shown(i - 1))) {
       const name = String(i / chain.part + 1), spots = half => [-1, 1].map(side => beside(i, half, side, P[i]));
       if (!((size > 30 || i === chain.part) && label('chunk ' + name, 30, spots(30), strong))) label(name, 9, spots(9), strong);
     }
-    if (size > 24) for (let i = 0; i < n; i++)                                          // the numbers of the actions or steps, beside the arrows
-      if (shown(i) && i !== chosen && inside(this.middle(i))) label(String(i + 1), 11, [1, -1].map(side => beside(i, 11, side)));
-    text(g, chain.enlarge ? `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
+    if (size > (chain.part ? 24 : 15)) for (let i = 0; i < n; i++)                                          // the numbers of the actions or steps, beside the arrows
+      if (shown(i) && i !== chosen && inside(this.middle(i)))
+        label(String(i + 1), 11, (chain.part ? [0.5] : [0.5, 0.3, 0.7]).flatMap(at => [1, -1].map(side => beside(i, 11, side, P[i].map((x, a) => x + at * (P[i + 1][a] - x))))));
+    text(g, state ? chain.enlarge === 1 ? '' : `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
   }
 }
 
@@ -481,7 +525,7 @@ class Panel {
   constructor(id, choose, describe) {
     const box = $(id), find = q => box.querySelector(q);
     Object.assign(this, { box, choose, describe, chain: null, chosen: null, over: null, only: false, robot: false });       // only: the chunk view, robot: the grid in x, y, z
-    [this.title, this.about, this.note] = ['h2', 'header p', '.note'].map(find);
+    [this.title, this.about, this.note] = ['h3', 'header p', '.note'].map(find);
     this.view = new View(find('canvas'), this);
     box.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) this[b.dataset.do](b); });
   }
@@ -505,6 +549,7 @@ class Panel {
 // ---- the page --------------------------------------------------------------------------------------------------------
 const now = { r: null, j: null, last: {} };                                            // the open rollout and action (from 0; null: none)
 const place = i => `Chunk ${Math.floor(i / H) + 1}, action ${i % H + 1} of ${H}`;
+const changes = n => `${n || 'No'} direction change${n === 1 ? '' : 's'}.`;
 const values = i => ['x', 'y', 'z'].map((name, k) => `${name} ${signed(A[3 * (now.r.first + i) + k], 2)}`).join(', ') + ' cm';
 const actions = new Panel('actions', i => { openAction(i); if (innerWidth <= 720) steps.box.scrollIntoView({ behavior: 'smooth' }); }, i => {
   const r = now.r, c = Math.floor(i / H);
@@ -518,7 +563,7 @@ const steps = new Panel('steps', () => {}, k => {
 
 function tellActions() {
   const r = now.r;
-  actions.about.textContent = `${r.n} executed actions in ${r.chunks} chunks, ${r.alarm === null ? 'no alarm' : 'alarm at chunk ' + (r.alarm + 1)}.${now.j === null ? ' Click an action to open its denoising steps.' : ''}`;
+  actions.about.textContent = `${r.n} executed actions in ${r.chunks} chunks, ${r.alarm === null ? 'no alarm' : 'alarm at chunk ' + (r.alarm + 1)}. ${changes(r.turns)}${now.j === null ? ' Click an action to open its denoising steps.' : ''}`;
 }
 function openRollout(r) {
   now.r = now.last[r.ok] = r; closeSteps();
@@ -541,12 +586,18 @@ function openAction(j) {
   const at = r.first + j, h = j % H, after = actions.chain.red(j);
   const vectors = range(K).map(k => range(3).map(x => -half(V[3 * (K * at + k) + x]) * W[h][x] / K));   // step k moves by -0.1 v_k, times W: what turn_backs compares
   const N = chain(vectors, 1, 1), wide = Math.max(...[1, 2].map(a => Math.max(...N.Q.map(q => q[a])) - Math.min(...N.Q.map(q => q[a]))));
-  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['noise', 'action'], unit: '',
-    enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)) });
-  const turns = range(K).filter(N.yellow).length;
+  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['noise', 'action'], unit: ' (std)',
+    enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)), state: [0.5, -0.45, 0].map(x => x * N.Q[K][0]) });      // the state: at a clear place in front of the path, not its real one
   steps.title.textContent = `Denoising steps of action ${j + 1}`;
-  steps.about.textContent = `${place(j)}: ${values(j)}. ${turns || 'No'} direction change${turns === 1 ? '' : 's'}.`;
-  steps.note.textContent = `Each arrow is one denoising step (−0.1 × velocity, scaled as in turn size), from the noise to the executed action. The path is almost straight, so side 1 and side 2 are drawn ${N.enlarge} times larger.`;
+  steps.about.textContent = `${place(j)}: ${values(j)}. ${changes(range(K).filter(N.yellow).length)}`;
+  steps.note.textContent = `Each arrow is one denoising step, from the noise to the executed action.
+Along: the direction from the noise to the action.
+Side 1: the direction with the highest variation, perpendicular to along.
+Side 2: perpendicular to both.
+${N.enlarge > 1 ? `Side 1 and side 2 are drawn ${N.enlarge} times larger, because they are too small to see.
+` : ''}Unit of the axes: standard deviations (std) of the normalized actions, not cm.
+${values(j)} is the translation change of this action.
+The state and the two dashed arrows are schematic, not accurate.`;
   steps.view.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);
   steps.set(N, true);
   steps.box.querySelector('[data-do=previous]').disabled = j === 0; steps.box.querySelector('[data-do=next]').disabled = j === r.n - 1;

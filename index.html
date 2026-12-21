@@ -111,7 +111,6 @@ canvas.drag { cursor: grabbing; }
         <button type="button" class="sign" data-do="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" class="sign" data-do="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-do="all">Show all</button>
-        <button type="button" data-do="xyz" aria-pressed="false" title="A grid along the robot's own axes: x, y, and z up">x, y, z</button>
         <button type="button" class="sign" data-do="previous" aria-label="Previous action" title="Previous action (left arrow key)">‹</button>
         <button type="button" class="sign" data-do="next" aria-label="Next action" title="Next action (right arrow key)">›</button>
         <button type="button" class="sign" data-do="close" aria-label="Close the denoising steps" title="Close (Esc)">×</button>
@@ -283,10 +282,7 @@ function look(right, tilt) {                         // a first view: this direc
   const back = cross(right, [0, 0, 1]), c = Math.cos(tilt * Math.PI / 180), s = Math.sin(tilt * Math.PI / 180);
   return [right, add([0, 0, c], back, -s), add(back.map(x => x * c), [0, 0, 1], s)];                       // right, up, towards the viewer
 }
-const first = robot => look(unit([1, 0.33, 0]), robot ? 20 : 40);                        // as in the figures: the first axis to the right, the second into the page
-// The schematic state in x, y, z, as in the along / side view: half way along the path (d: along, a: half its length), 0.45 of its length (|b|)
-// beside it, at a clear place in the first view: across the path on the screen and below it (if the path points at the viewer: straight below)
-const stateBeside = (d, [a, b], R = first(true)) => { const c = cross(d, R[2]), o = Math.hypot(...c) > 0.2 ? unit(c) : R[1]; return add(d.map(x => x * a), o, dot(o, R[1]) > 0 ? b : -b); };
+const first = robot => robot ? look(unit([1, 1, 0]), 20) : look(unit([1, 0.33, 0]), 40);       // x, y, z: from between x and y; along / side: as in the figures, the first axis to the right, the second into the page
 
 class View {
   constructor(canvas, panel) {
@@ -304,10 +300,9 @@ class View {
     });
   }
   set(keepTurn) {
-    const { chain, robot } = this.panel, s = robot ? 1 : chain.enlarge || 1, state = chain.state;          // x, y, z: nothing enlarged
+    const { chain, robot } = this.panel, s = chain.enlarge || 1;
     this.names = robot ? ['x', 'y', 'z'] : ['along', 'side 1', 'side 2']; this.scale = [1, s, s];
-    this.Q = robot ? chain.P : chain.Q.map(q => [q[0], s * q[1], s * q[2]]);
-    this.state = !state ? null : robot ? stateBeside(chain.F[0], state) : state;      // x, y, z: a fixed place, clear in the first view
+    this.Q = robot ? chain.P : chain.Q.map(q => [q[0], s * q[1], s * q[2]]); this.state = chain.state || null;
     if (!keepTurn) this.R = first(robot);
     this.show();
   }
@@ -557,7 +552,7 @@ class View {
       for (const c of left) chunk(c, w > 560 ? [20, 36, 52, 68, 84] : [20, 36]);
       if (!only) numberAll();
     }
-    text(g, state && !this.panel.robot ? chain.enlarge === 1 ? '' : `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
+    text(g, state ? chain.enlarge === 1 ? '' : `sideways ×${chain.enlarge}` : `1 square = ${this.square} cm`, w - 14, h - 14, { align: 'right' });
   }
 }
 
@@ -581,7 +576,6 @@ class Panel {
   out() { this.view.zoomOnChosen(1 / 1.6); }
   all() { this.only = false; this.view.R = first(this.robot); this.view.show(0, this.chain.n, true); }
   chunk() { this.only = true; this.view.show(...this.part(), true); }
-  xyz(b) { this.robot = !this.robot; b.setAttribute('aria-pressed', String(this.robot)); this.view.set(); if (this.only) this.chunk(); }
   previous() { openAction(now.j - 1); }
   next() { openAction(now.j + 1); }
   close() { closeSteps(); }
@@ -647,8 +641,7 @@ Along: the direction from the first point to the next state.
 Side 1: the direction with the highest variation, perpendicular to along.
 Side 2: perpendicular to both.
 ${N.enlarge > 1 ? `Side 1 and side 2 are drawn ${N.enlarge} times larger, because they are too small to see.
-` : ''}The x, y, z button shows the robot's own axes instead, with nothing enlarged.
-${values(j)} is the translation change of this action.${xyz(denoised(at)) === values(j) ? '' : `
+` : ''}${values(j)} is the translation change of this action.${xyz(denoised(at)) === values(j) ? '' : `
 The drawing shows it before the simulator's 1 cm limit: ${xyz(denoised(at))}.`}
 The state and the two dashed arrows are schematic, not accurate.`;
   steps.view.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);

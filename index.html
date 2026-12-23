@@ -633,14 +633,14 @@ function openAction(j) {
   const at = r.first + j, h = j % H, after = actions.chain.red(j);
   const vectors = range(K).map(k => range(3).map(x => -half(V[3 * (K * at + k) + x]) * cm[x] / K));       // step k moves by -0.1 v_k, in cm
   const N = chain(vectors, 1, 1), wide = Math.max(...[1, 2].map(a => Math.max(...N.Q.map(q => q[a])) - Math.min(...N.Q.map(q => q[a]))));
-  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['', 'asked next state'], unit: ' (cm)',
+  Object.assign(N, { vectors, red: () => after, yellow: k => k > 0 && (BACK[at] >> (k - 1) & 1) === 1, ends: ['', 'next state'], unit: ' (cm)',
     enlarge: Math.max(1, nice(0.4 * N.Q[K][0] / wide)), state: [0.5, -0.45, 0].map(x => x * N.Q[K][0]) });      // the state: at a clear place in front of the path, not its real one
   steps.title.textContent = `Denoising steps of action ${j + 1}`;
   steps.about.textContent = `${place(j)}: ${values(j)}. ${alternations(range(K).filter(N.yellow).length)}`;
   steps.note.textContent = `Each arrow is one denoising step, from noisy to denoised action.
 Only the denoised (executed) action is used by the robot.
 Mean turn alternations per action: ${means.blue} before the alarm (blue), ${means.red} after the alarm (red).
-Along: the direction from the first point to the asked next state.
+Along: the direction from the first point to the next state.
 Side 1: the direction with the highest variation, perpendicular to along.
 Side 2: perpendicular to both.
 ${N.enlarge > 1 ? `Side 1 and side 2 are drawn ${N.enlarge} times larger, because they are too small to see.

@@ -103,8 +103,6 @@ canvas.drag { cursor: grabbing; }
     </ul>
     <canvas role="img"></canvas>
     <div class="note"><p>Scroll to zoom, drag to rotate, right-drag to move.
-The path is where the robot's tip really went, one arrow per executed action (MetaWorld, replaying the same actions).
-The tip's move can differ from the action: it lags behind, objects stop it, and it never goes below about 5 cm above the table.
 x, y, z: the robot's own axes, in cm; z is up.</p><button type="button" aria-expanded="false">More ▾</button></div>
   </section>
   <section id="steps" hidden>
@@ -646,9 +644,7 @@ Along: the direction from the first point to the asked next state.
 Side 1: the direction with the highest variation, perpendicular to along.
 Side 2: perpendicular to both.
 ${N.enlarge > 1 ? `Side 1 and side 2 are drawn ${N.enlarge} times larger, because they are too small to see.
-` : ''}${values(j)} is the translation change of this action.${xyz(denoised(at)) === values(j) ? '' : `
-The drawing shows it before the simulator's 1 cm limit: ${xyz(denoised(at))}.`}
-The policy asked for this move. The tip really moved ${xyz(tipMove(r, j))}.
+` : ''}${values(j)} is the translation change of this action.
 The state and the two dashed arrows are schematic, not accurate.`;
   steps.view.canvas.setAttribute('aria-label', `The ${K} denoising steps of action ${j + 1}`);
   steps.set(N, true);
